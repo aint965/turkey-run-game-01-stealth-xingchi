@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kabur dari Dapur — Kalkun Kabur dari Santapan Thanksgiving</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020;
+    font-family: Georgia, 'Times New Roman', serif; color: #f5e9c8; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hidden { display: none !important; }
+  /* HUD */
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 10px;
+    padding: 10px 14px; pointer-events: none; z-index: 5; flex-wrap: wrap; }
+  .chip { background: rgba(20, 14, 8, 0.82); border: 2px solid #c9a227; border-radius: 10px;
+    padding: 6px 12px; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; }
+  .chip small { display: block; font-size: 10px; color: #d8b95a; letter-spacing: 2px; }
+  #hud-alert { min-width: 170px; }
+  #hud-alert-fill { height: 8px; border-radius: 4px; background: #ffd23e; margin-top: 4px;
+    transition: width 0.25s ease, background 0.25s ease; width: 8%; }
+  #hud-alert-bar { background: rgba(0,0,0,0.5); border-radius: 4px; margin-top: 2px; }
+  #hud-hidden { color: #8be08b; }
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+    background: rgba(20, 14, 8, 0.9); border: 2px solid #c9a227; border-radius: 12px;
+    padding: 10px 22px; font-size: 19px; z-index: 6; text-align: center; max-width: 80vw; }
+  #hint { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    font-size: 14px; color: #d8cba0; background: rgba(20,14,8,0.6); border-radius: 8px;
+    padding: 5px 14px; z-index: 5; pointer-events: none; white-space: nowrap; }
+  /* Layar penuh */
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 6, 14, 0.72); z-index: 10; }
+  .panel { background: linear-gradient(160deg, #2a1c0e, #171006); border: 3px solid #c9a227;
+    border-radius: 18px; padding: 34px 44px; max-width: 620px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.7); }
+  .panel h1 { font-size: 52px; margin: 0 0 6px; color: #ffd23e; letter-spacing: 2px;
+    text-shadow: 0 3px 0 #7a4d00; }
+  .panel h2 { font-size: 30px; margin: 0 0 10px; color: #ffd23e; }
+  .panel p { font-size: 18px; line-height: 1.55; margin: 10px 0; }
+  .panel .keys { font-size: 15px; color: #d8cba0; line-height: 1.8; }
+  .panel .keys b { color: #ffd23e; }
+  button { font-family: inherit; font-size: 21px; font-weight: bold; color: #241a05;
+    background: linear-gradient(180deg, #ffd23e, #e0a91e); border: 2px solid #fff2b0;
+    border-radius: 12px; padding: 12px 34px; margin-top: 16px; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  button.ghost { background: transparent; color: #ffd23e; border-color: #c9a227; font-size: 16px; padding: 8px 20px; }
+  #win-stats, #over-stats { font-size: 19px; color: #ffe9a8; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="game" aria-label="Kabur dari Dapur: kalkun menyelinap kabur dari santapan Thanksgiving"></canvas>
+<div id="status" aria-live="polite"></div>
+
+<div id="hud" class="hidden">
+  <div class="chip"><small>SKOR</small><span id="hud-score">0</span></div>
+  <div class="chip"><small>JAGUNG</small>🌽 <span id="hud-corn">0</span></div>
+  <div class="chip"><small>BULU EMAS</small>🪶 <span id="hud-feather">0/3</span></div>
+  <div class="chip"><small>NYAWA</small><span id="hud-lives">♥♥♥</span></div>
+  <div class="chip" id="hud-alert"><small>BRAM: <span id="hud-alert-label">PATROLI</span></small>
+    <div id="hud-alert-bar"><div id="hud-alert-fill"></div></div></div>
+  <div class="chip"><small>ZONA</small><span id="hud-zone">HALAMAN</span></div>
+  <div class="chip"><small>WAKTU</small><span id="hud-time">0:00</span></div>
+  <div class="chip hidden" id="hud-hidden">🤫 BERSEMBUNYI</div>
+</div>
+<div id="toast" class="hidden"></div>
+<div id="hint">WASD / Panah bergerak · Shift lari (berisik!) · Bersembunyi di balik perabot · P jeda · M bisu</div>
+
+<div class="screen" id="screen-title">
+  <div class="panel">
+    <h1>🦃 KABUR DARI DAPUR</h1>
+    <p>Thanksgiving tinggal menghitung jam. Bram si petani sudah mengasah
+    <b>pisau ukirnya</b> dan menyalakan <b>oven</b> — dan kamu, si kalkun,
+    adalah santapan malamnya.</p>
+    <p>Menyelinaplah dari <b>halaman → lumbung → dapur</b>, kumpulkan
+    <b>3 bulu emas</b> untuk membuka pintu belakang, dan kabur sebelum
+    Bram menemukanmu. Bersembunyi di balik perabot supaya tidak terlihat.
+    Lari itu cepat — tapi berisik.</p>
+    <p class="keys"><b>WASD / Panah</b> bergerak &nbsp;·&nbsp; <b>Shift</b> lari (berisik!)<br>
+    <b>P</b> jeda &nbsp;·&nbsp; <b>Spasi</b> mulai &nbsp;·&nbsp; <b>M</b> bisu</p>
+    <button id="btn-start">MULAI KABUR</button><br>
+    <button class="ghost" id="btn-mute">SUARA: HIDUP</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-pause">
+  <div class="panel">
+    <h2>⏸ JEDA</h2>
+    <p>Bram masih mencarimu di luar sana…</p>
+    <button id="btn-resume">LANJUTKAN</button><br>
+    <button class="ghost" id="btn-title">KEMBALI KE JUDUL</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-win">
+  <div class="panel">
+    <h2>🎉 KABUR!</h2>
+    <p>Kamu lolos dari dapur Bram dan Thanksgiving tahun ini aman.
+    Kalkun bebas!</p>
+    <p id="win-stats"></p>
+    <button id="btn-again">MAIN LAGI</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-over">
+  <div class="panel">
+    <h2>🍗 JADI SANTAPAN MALAM</h2>
+    <p>Bram menangkapmu tiga kali. Dapur sudah tercium aroma rosemary…</p>
+    <p id="over-stats"></p>
+    <button id="btn-again2">COBA LAGI</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
